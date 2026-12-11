@@ -31,8 +31,23 @@ services:
     volumes:
       - redis-dev-data:/data
 
+  # Образ minio/minio удалён с Docker Hub (сентябрь 2026), quay.io требует аккаунт -
+  # берём бесплатную сборку Chainguard. Она работает от пользователя 65532,
+  # поэтому minio-init один раз отдаёт ему права на volume.
+  # The minio/minio image was removed from Docker Hub (Sept 2026), quay.io now needs an
+  # account - using Chainguard's free build. It runs as user 65532, so minio-init
+  # hands the volume over to it once.
+  minio-init:
+    image: busybox:1.37
+    command: chown -R 65532:65532 /data
+    volumes:
+      - minio-dev-data:/data
+
   minio:
-    image: minio/minio
+    image: cgr.dev/chainguard/minio:latest
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: minioadmin
