@@ -1,0 +1,49 @@
+# Только инфраструктура для ЛОКАЛЬНОЙ разработки (backend запускается на хосте, профиль local).
+# Infrastructure only for LOCAL development (backend runs on the host, profile local).
+# Пароли - литеральные dev-значения, порты открыты только на 127.0.0.1. Не для сервера.
+# Passwords are literal dev values, ports bound to 127.0.0.1 only. Not for a server.
+#
+#   docker compose -f docker-compose.dev.yml up -d
+#   gradlew.bat bootRun --args="--spring.profiles.active=local"
+name: bonds-dev
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: messenger
+      POSTGRES_USER: messenger_user
+      POSTGRES_PASSWORD: devpassword
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U messenger_user -d messenger"]
+      interval: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis-dev-data:/data
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio-dev-data:/data
+
+volumes:
+  postgres-dev-data:
+  redis-dev-data:
+  minio-dev-data:

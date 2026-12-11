@@ -39,8 +39,11 @@ public class FirebaseConfig {
      * BackendApplicationTests) нет и не должно быть настоящих credentials.
      * Disabled under the test profile - the context test (see
      * BackendApplicationTests) has no real credentials and shouldn't need any.
+     * Также отключено в профиле local - push идут через Expo Push API,
+     * бин нужен только на сервере. / Also disabled under the local profile -
+     * push goes through the Expo Push API, the bean is only needed on the server.
      */
-    @Profile("!test")
+    @Profile("!test & !local")
     @Bean
     public FirebaseApp firebaseApp() throws IOException {
         if (credentialsPath == null || credentialsPath.isBlank()) {

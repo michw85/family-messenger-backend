@@ -2,6 +2,7 @@ package com.familymessenger.backend.service;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Profile;
 import org.springframework.http.*;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -29,7 +30,8 @@ import java.util.Map;
  */
 @Slf4j
 @Service
-public class EmailService {
+@Profile("!local")
+public class EmailService implements VerificationCodeSender {
 
     private static final String TOKEN_URL = "https://oauth2.googleapis.com/token";
     private static final String SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
@@ -77,6 +79,7 @@ public class EmailService {
         return token.toString();
     }
 
+    @Override
     public void sendOtpEmail(String to, String code) {
         String accessToken = fetchAccessToken();
 
@@ -111,6 +114,7 @@ public class EmailService {
         log.info("OTP email sent via Gmail API to: {}", to);
     }
 
+    @Override
     public void sendPasswordResetEmail(String to, String code) {
         String accessToken = fetchAccessToken();
 

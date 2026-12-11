@@ -13,7 +13,7 @@ import com.familymessenger.backend.security.OtpService;
 import com.familymessenger.backend.security.PasswordResetService;
 import com.familymessenger.backend.security.RateLimiterService;
 import com.familymessenger.backend.security.RefreshTokenService;
-import com.familymessenger.backend.service.EmailService;
+import com.familymessenger.backend.service.VerificationCodeSender;
 import com.familymessenger.backend.service.FcmService;
 import com.familymessenger.backend.service.UserService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -48,7 +48,7 @@ public class AuthController {
     private final LoginAttemptService loginAttemptService;
     private final RefreshTokenService refreshTokenService;
     private final OtpService otpService;
-    private final EmailService emailService;
+    private final VerificationCodeSender emailService;
     private final PasswordResetService passwordResetService;
     private final RateLimiterService rateLimiterService;
     private final FcmService fcmService;
