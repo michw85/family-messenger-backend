@@ -3,6 +3,7 @@ package com.familymessenger.backend.service;
 import com.familymessenger.backend.entity.User;
 import io.minio.*;
 import io.minio.errors.*;
+import io.minio.http.Method;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.coobird.thumbnailator.Thumbnails;
@@ -42,7 +43,14 @@ public class FileService {
     private static final float IMAGE_OUTPUT_QUALITY = 0.82f;
     // Префикс, под которым публично отдаются файлы - используется и для построения
     // ссылки при загрузке, и для восстановления object key при удалении
-    private static final String MEDIA_URL_PREFIX = "https://bonds-app.duckdns.org/media/";
+    // Public prefix files are served under - used both to build the link on
+    // upload and to recover the object key on delete
+    @Value("${media.public-url-prefix:https://bonds-app.duckdns.org/media/}")
+    private String mediaUrlPrefix;
+
+    // Сколько живёт подписанная ссылка, на которую перенаправляет /media/**
+    // Lifetime of the signed link that /media/** redirects to
+    public static final int PRESIGNED_URL_TTL_SECONDS = 3600;
 
     /**
      * Загрузка файла в MinIO
@@ -119,7 +127,7 @@ public class FileService {
         // Build URL for file access
 //        String fileUrl = String.format("%s/%s/%s", minioUrl, bucketName, filename);
 //        String fileUrl = String.format("http://165.245.213.90:9000/%s/%s", bucketName, filename);
-        String fileUrl = MEDIA_URL_PREFIX + filename;
+        String fileUrl = mediaUrlPrefix + filename;
         log.info("File uploaded successfully: {}", fileUrl);
 
         return fileUrl;
@@ -190,21 +198,35 @@ public class FileService {
     }
 
     /**
-     * Удаление файла из MinIO по его публичной ссылке (см. MEDIA_URL_PREFIX) -
+     * Удаление файла из MinIO по его публичной ссылке (см. mediaUrlPrefix) -
      * используется MediaRetentionService для стирания просроченных VIDEO/FILE
-     * Removes a file from MinIO by its public URL (see MEDIA_URL_PREFIX) -
+     * Removes a file from MinIO by its public URL (see mediaUrlPrefix) -
      * used by MediaRetentionService to erase expired VIDEO/FILE attachments
      */
     public void deleteFile(String mediaUrl) throws Exception {
-        if (mediaUrl == null || !mediaUrl.startsWith(MEDIA_URL_PREFIX)) {
+        if (mediaUrl == null || !mediaUrl.startsWith(mediaUrlPrefix)) {
             throw new IllegalArgumentException("Unrecognized media URL, cannot resolve object key: " + mediaUrl);
         }
-        String objectKey = mediaUrl.substring(MEDIA_URL_PREFIX.length());
+        String objectKey = mediaUrl.substring(mediaUrlPrefix.length());
         log.info("Deleting expired file from MinIO: {}", objectKey);
         minioClient.removeObject(
                 RemoveObjectArgs.builder()
                         .bucket(bucketName)
                         .object(objectKey)
+                        .build());
+    }
+
+    /**
+     * Временная подписанная ссылка на объект в хранилище (GET)
+     * Temporary signed link to an object in storage (GET)
+     */
+    public String presignedUrl(String objectKey) throws Exception {
+        return minioClient.getPresignedObjectUrl(
+                GetPresignedObjectUrlArgs.builder()
+                        .method(Method.GET)
+                        .bucket(bucketName)
+                        .object(objectKey)
+                        .expiry(PRESIGNED_URL_TTL_SECONDS)
                         .build());
     }
 

@@ -35,6 +35,7 @@ class FileServiceTest {
     void setUp() {
         fileService = new FileService(minioClient);
         ReflectionTestUtils.setField(fileService, "bucketName", BUCKET);
+        ReflectionTestUtils.setField(fileService, "mediaUrlPrefix", MEDIA_URL_PREFIX);
         ReflectionTestUtils.setField(fileService, "minioUrl", "https://minio.internal:9000");
 
         uploader = new User();

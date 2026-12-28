@@ -45,7 +45,16 @@ public class CallRestController {
      */
     @GetMapping("/turn-credentials")
     public ResponseEntity<TurnCredentialsDto> getTurnCredentials(@AuthenticationPrincipal User user) {
-        return ResponseEntity.ok(turnCredentialService.generate(user.getUsername()));
+        try {
+            return ResponseEntity.ok(turnCredentialService.generate(user.getUsername()));
+        } catch (RuntimeException e) {
+            // Явный 503: необработанная ошибка ушла бы клиенту как 401 (через /error),
+            // и приложение приняло бы её за протухший токен. На 503 оно берёт публичный STUN.
+            // Explicit 503: an unhandled error would reach the client as 401 (via /error) and
+            // look like an expired token. On 503 the app falls back to public STUN.
+            log.error("Failed to issue TURN credentials: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
     }
 
     /**

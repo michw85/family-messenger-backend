@@ -21,6 +21,11 @@ public class MinioConfig {
     @Value("${minio.secret-key}")
     private String secretKey;
 
+    // Для Cloudflare R2 - "auto"; пусто = клиент сам спрашивает регион у сервера
+    // "auto" for Cloudflare R2; empty = the client asks the server for the region
+    @Value("${minio.region:}")
+    private String region;
+
     /**
      * Создание клиента MinIO для работы с файловым хранилищем
      * Creating MinIO client for file storage operations
@@ -29,10 +34,13 @@ public class MinioConfig {
      */
     @Bean
     public MinioClient minioClient() {
-        return MinioClient.builder()
+        MinioClient.Builder builder = MinioClient.builder()
                 .endpoint(minioUrl)
-                .credentials(accessKey, secretKey)
-                .build();
+                .credentials(accessKey, secretKey);
+        if (!region.isBlank()) {
+            builder.region(region);
+        }
+        return builder.build();
     }
 }
 

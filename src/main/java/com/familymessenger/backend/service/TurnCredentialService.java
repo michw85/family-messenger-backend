@@ -36,7 +36,19 @@ public class TurnCredentialService {
     @Value("${turn.uris}")
     private String turnUris;
 
+    // Если задан ключ Cloudflare - используем управляемый TURN вместо coturn
+    // If a Cloudflare key is configured, use its managed TURN instead of coturn
+    private final CloudflareTurnClient cloudflareTurnClient;
+
+    public TurnCredentialService(CloudflareTurnClient cloudflareTurnClient) {
+        this.cloudflareTurnClient = cloudflareTurnClient;
+    }
+
     public TurnCredentialsDto generate(String username) {
+        if (cloudflareTurnClient.isEnabled()) {
+            return cloudflareTurnClient.generate(ttlSeconds);
+        }
+
         long expiry = Instant.now().getEpochSecond() + ttlSeconds;
         String turnUsername = expiry + ":" + username;
         String credential = hmacSha1Base64(sharedSecret, turnUsername);

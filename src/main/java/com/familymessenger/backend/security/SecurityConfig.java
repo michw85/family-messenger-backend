@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -95,6 +96,9 @@ public class SecurityConfig {
                         // not the JWT, so they don't require a valid access token
                         .requestMatchers("/api/auth/login", "/api/auth/login/verify-otp", "/api/auth/register", "/api/auth/refresh", "/api/auth/logout", "/api/auth/forgot-password", "/api/auth/reset-password").permitAll()
                         .requestMatchers("/ws/**", "/ws").permitAll()
+                        // Медиа по ссылке из сообщения: приложение грузит картинки/видео без JWT-заголовка
+                        // Media by the link from a message: the app loads images/video without a JWT header
+                        .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         // Swagger UI (если добавим позже) / Swagger UI (if added later)
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         // H2-консоль обслуживается отдельной цепочкой h2ConsoleFilterChain выше
