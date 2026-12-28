@@ -2,7 +2,7 @@
 
 | Что | Где |
 |---|---|
-| Backend (Dockerfile из этого репозитория) | Northflank, регион в Европе (Frankfurt, если есть в списке) |
+| Backend (Dockerfile из этого репозитория) | Northflank, регион Europe - West (London): Frankfurt только на платном тарифе |
 | PostgreSQL | Northflank addon |
 | Redis (коды входа, лимиты попыток) | Upstash |
 | Фото, видео, голосовые | Cloudflare R2 |
@@ -35,19 +35,20 @@ Manage API tokens → токен **Object Read & Write** только для э�
 
 ## 3. Northflank
 
-1. Создать проект в европейском регионе.
+1. Использовать готовый проект Default (на бесплатном тарифе он один), регион Europe - West (London).
 2. Addon → PostgreSQL 15 или новее. Публичный доступ не нужен.
-3. Service → **Combined** (сборка + деплой): этот репозиторий, ветка `main`, сборка по `/Dockerfile`.
+3. Service → **Combined** (сборка + деплой): этот репозиторий, ветка `deploy/northflank` (после слияния - `main`), сборка по `/Dockerfile`.
    - Порт `8080`, HTTP, публичный.
-   - Память **1 ГБ**: на 512 МБ в тесте после загрузки видео 45 МБ было занято 437 МБ. Экземпляров: 1.
-   - Health check: TCP на порт 8080, начальная задержка 60 секунд.
+   - План **nf-compute-20** (0,2 ядра, 512 МБ): больше на бесплатном тарифе не дают. Экземпляров: 1.
+     Настройки `JAVA_TOOL_OPTIONS` ниже подобраны под него, без них старт в тесте занимал 128 секунд вместо 40.
+   - Health check: TCP на порт 8080, начальная задержка 120 секунд.
 4. Secret file: содержимое ключа Firebase, путь `/run/secrets/firebase-credentials.json`.
 5. Переменные окружения (runtime):
 
 | Переменная | Значение |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `cloud` |
-| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=50` |
+| `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=45 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=48m -Xss512k` |
 | `PUBLIC_URL` | `https://<адрес backend>`, без `/` в конце |
 | `DB_HOST`, `DB_NAME`, `DB_USERNAME`, `DB_PASSWORD` | со страницы Connection details у addon |
 | `DB_PORT` | если не 5432 |
@@ -61,7 +62,7 @@ Manage API tokens → токен **Object Read & Write** только для э�
 
 Если обязательной переменной нет, приложение не запустится и назовёт её в логе.
 
-После этого Northflank сам собирает и выкатывает каждый push в `main`. GitHub Actions (`ci.yml`) только гоняет тесты.
+После этого Northflank сам собирает и выкатывает каждый push в выбранную ветку. GitHub Actions (`ci.yml`) только гоняет тесты.
 
 ## 4. Свой домен (если выбран)
 

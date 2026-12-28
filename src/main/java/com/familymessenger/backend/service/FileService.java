@@ -85,7 +85,9 @@ public class FileService {
         // чтобы не хранить в MinIO полноразмерные фото с камеры
         // For images, downscale and re-encode as JPEG before saving,
         // so we don't store full camera-resolution photos in MinIO
-        byte[] uploadBytes;
+        // null = файл отправляется потоком с диска, не занимая память целиком
+        // null = the file is streamed from disk instead of being held in memory
+        byte[] uploadBytes = null;
         String uploadContentType = file.getContentType();
         boolean isImageFolder = "images".equals(folder) || "avatars".equals(folder);
         if (isImageFolder && uploadContentType != null && uploadContentType.startsWith("image/")) {
@@ -94,11 +96,7 @@ public class FileService {
                 uploadBytes = compressed;
                 uploadContentType = "image/jpeg";
                 extension = ".jpg";
-            } else {
-                uploadBytes = file.getBytes();
             }
-        } else {
-            uploadBytes = file.getBytes();
         }
 
         String timestamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss"));
@@ -112,12 +110,14 @@ public class FileService {
 
         // Загружаем файл в MinIO
         // Upload file to MinIO
-        try (InputStream inputStream = new ByteArrayInputStream(uploadBytes)) {
+        long uploadSize = uploadBytes != null ? uploadBytes.length : file.getSize();
+        try (InputStream inputStream = uploadBytes != null
+                ? new ByteArrayInputStream(uploadBytes) : file.getInputStream()) {
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(filename)
-                            .stream(inputStream, uploadBytes.length, -1)
+                            .stream(inputStream, uploadSize, -1)
                             .contentType(uploadContentType)
                             .build()
             );
