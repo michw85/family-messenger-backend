@@ -16,6 +16,7 @@ import com.familymessenger.backend.security.RefreshTokenService;
 import com.familymessenger.backend.service.VerificationCodeSender;
 import com.familymessenger.backend.service.FcmService;
 import com.familymessenger.backend.service.UserService;
+import com.familymessenger.backend.util.EmailNormalizer;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -181,10 +182,14 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request) {
 
-        log.info("Login attempt for username: {}", request.getUsername());
+        // Войти можно и по email - дальше везде работаем с именем пользователя
+        // Logging in by email is allowed too - from here on use the username
+        String username = userService.resolveUsername(request.getUsername());
 
-        if (loginAttemptService.isBlocked(request.getUsername())) {
-            log.warn("Blocked login attempt (too many failures) for username: {}", request.getUsername());
+        log.info("Login attempt for username: {}", username);
+
+        if (loginAttemptService.isBlocked(username)) {
+            log.warn("Blocked login attempt (too many failures) for username: {}", username);
             return ResponseEntity
                     .status(HttpStatus.TOO_MANY_REQUESTS)
                     .body("Too many failed login attempts. Try again later / Слишком много неудачных попыток входа. Попробуйте позже");
@@ -196,34 +201,34 @@ public class AuthController {
             // Authenticate user (check username and password)
             authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
-                            request.getUsername(),
+                            username,
                             request.getPassword()
                     )
             );
 
-            user = userService.findByUsername(request.getUsername());
+            user = userService.findByUsername(username);
         } catch (DisabledException e) {
             // isEnabled()=false до проверки пароля (см. AbstractUserDetailsAuthenticationProvider) -
             // не считаем это неудачной попыткой (пароль мог быть верным) и различаем причину
             // isEnabled()=false fires before the password check (see
             // AbstractUserDetailsAuthenticationProvider) - not counted as a failed attempt
             // (the password could well have been correct) and we distinguish the reason
-            User disabledUser = userService.findByUsername(request.getUsername());
+            User disabledUser = userService.findByUsername(username);
             if (!disabledUser.isApproved()) {
-                log.info("Login rejected - pending approval: {}", request.getUsername());
+                log.info("Login rejected - pending approval: {}", username);
                 return ResponseEntity
                         .status(HttpStatus.FORBIDDEN)
                         .body("Your account is awaiting superadmin approval / Ваш аккаунт ожидает подтверждения администратором");
             }
-            log.info("Login rejected - blacklisted: {}", request.getUsername());
+            log.info("Login rejected - blacklisted: {}", username);
             return ResponseEntity
                     .status(HttpStatus.FORBIDDEN)
                     .body("Your account has been blocked / Ваш аккаунт заблокирован");
         } catch (Exception e) {
             // Неверный пароль/username - это единственный случай, который считаем неудачной попыткой
             // Wrong password/username - the only case counted as a failed attempt
-            loginAttemptService.recordFailedAttempt(request.getUsername());
-            log.error("Login failed for user: {}", request.getUsername(), e);
+            loginAttemptService.recordFailedAttempt(username);
+            log.error("Login failed for user: {}", username, e);
             return ResponseEntity
                     .status(HttpStatus.UNAUTHORIZED)
                     .body("Invalid username or password / Неверное имя пользователя или пароль");
@@ -239,13 +244,13 @@ public class AuthController {
             String code = otpService.generateAndStore(user.getUsername());
             emailService.sendOtpEmail(user.getEmail(), code);
         } catch (Exception e) {
-            log.error("Failed to send OTP email for user: {}", request.getUsername(), e);
+            log.error("Failed to send OTP email for user: {}", username, e);
             return ResponseEntity
                     .status(HttpStatus.SERVICE_UNAVAILABLE)
                     .body("Could not send verification code, try again later / Не удалось отправить код подтверждения, попробуйте позже");
         }
 
-        log.info("OTP sent for username: {}", request.getUsername());
+        log.info("OTP sent for username: {}", username);
 
         return ResponseEntity.ok(Map.of(
                 "otpRequired", true,
@@ -262,12 +267,16 @@ public class AuthController {
      */
     @PostMapping("/login/verify-otp")
     public ResponseEntity<?> verifyLoginOtp(@RequestBody Map<String, String> request) {
-        String username = request.get("username");
+        String login = request.get("username");
         String code = request.get("code");
 
-        if (username == null || code == null) {
+        if (login == null || code == null) {
             return ResponseEntity.badRequest().body("username and code are required / username и code обязательны");
         }
+
+        // Приложение присылает то же, что ввели на экране входа, в том числе email
+        // The app sends whatever was typed on the login screen, including an email
+        String username = userService.resolveUsername(login);
 
         if (loginAttemptService.isBlocked(username)) {
             return ResponseEntity
@@ -381,7 +390,7 @@ public class AuthController {
      */
     @PostMapping("/forgot-password")
     public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
-        String email = request.get("email");
+        String email = EmailNormalizer.normalize(request.get("email"));
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().body("email is required / email обязателен");
         }

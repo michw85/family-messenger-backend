@@ -1,5 +1,6 @@
 package com.familymessenger.backend.dto;
 
+import com.familymessenger.backend.util.EmailNormalizer;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -27,4 +28,14 @@ public class ResetPasswordRequest {
             message = "Password must contain an uppercase letter, a lowercase letter and a digit / Пароль должен содержать заглавную и строчную буквы, а также цифру"
     )
     private String newPassword;
+
+    /**
+     * Почта приводится к одному виду ещё до проверки формата: клавиатура
+     * телефона часто добавляет пробел в конце
+     * The email is normalized before the format check: phone keyboards often
+     * append a trailing space
+     */
+    public void setEmail(String email) {
+        this.email = EmailNormalizer.normalize(email);
+    }
 }

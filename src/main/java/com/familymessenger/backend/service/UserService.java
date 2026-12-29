@@ -3,6 +3,7 @@ package com.familymessenger.backend.service;
 import com.familymessenger.backend.dto.AuthRequest;
 import com.familymessenger.backend.entity.User;
 import com.familymessenger.backend.repository.UserRepository;
+import com.familymessenger.backend.util.EmailNormalizer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -83,7 +84,7 @@ public class UserService {
      * @return true если существует / true if exists
      */
     public boolean existsByEmail(String email) {
-        return userRepository.existsByEmail(email);
+        return userRepository.existsByEmail(EmailNormalizer.normalize(email));
     }
 
     /**
@@ -159,7 +160,25 @@ public class UserService {
      * @return пользователь, если найден / user, if found
      */
     public java.util.Optional<User> findByEmail(String email) {
-        return userRepository.findByEmail(email);
+        return userRepository.findByEmail(EmailNormalizer.normalize(email));
+    }
+
+    /**
+     * Приводит то, что ввели при входе (имя или email), к имени пользователя.
+     * Если никого не нашли, возвращает введённое без пробелов по краям.
+     * Resolves what was typed at login (username or email) to the username.
+     * If nobody matches, returns the input without surrounding spaces.
+     *
+     * @param login - имя пользователя или email / username or email
+     * @return имя пользователя / username
+     */
+    public String resolveUsername(String login) {
+        String trimmed = login.strip();
+        return userRepository.findByUsername(login)
+                .or(() -> userRepository.findByUsername(trimmed))
+                .or(() -> findByEmail(trimmed))
+                .map(User::getUsername)
+                .orElse(trimmed);
     }
 
     /**
