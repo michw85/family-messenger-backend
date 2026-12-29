@@ -59,6 +59,7 @@ Manage API tokens → токен **Object Read & Write** только для э�
 | `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_API_TOKEN` | из шага 1 |
 | `JWT_SECRET` | случайная строка от 64 символов |
 | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `GMAIL_SENDER_EMAIL` | прежние |
+| `REVIEW_LOGIN_CODE` | необязательно: постоянный код из 6 цифр для аккаунта проверяющих `googlereview`; тот же код указать в Play Console → Учётные данные. Удалить переменную - выключить |
 
 Если обязательной переменной нет, приложение не запустится и назовёт её в логе.
 

@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.hamcrest.Matchers.containsString;
@@ -110,6 +111,18 @@ class AuthControllerTest {
 
         verify(authenticationManager).authenticate(argThat(a -> "alice".equals(a.getName())));
         verify(emailService).sendOtpEmail("alice@example.com", "111222");
+    }
+
+    @Test
+    void noEmailIsSentForTheAccountWithAFixedCode() throws Exception {
+        when(otpService.usesFixedCode("alice")).thenReturn(true);
+
+        postJson("/login", "{\"username\":\"alice\",\"password\":\"Passw0rd1\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.otpRequired").value(true));
+
+        verify(otpService).generateAndStore("alice");
+        verify(emailService, never()).sendOtpEmail(anyString(), any());
     }
 
     @Test

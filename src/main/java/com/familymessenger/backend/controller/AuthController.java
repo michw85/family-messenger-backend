@@ -242,7 +242,9 @@ public class AuthController {
         // fault), otherwise a temporary mail outage could lock out a user with the right password.
         try {
             String code = otpService.generateAndStore(user.getUsername());
-            emailService.sendOtpEmail(user.getEmail(), code);
+            if (!otpService.usesFixedCode(user.getUsername())) {
+                emailService.sendOtpEmail(user.getEmail(), code);
+            }
         } catch (Exception e) {
             log.error("Failed to send OTP email for user: {}", username, e);
             return ResponseEntity

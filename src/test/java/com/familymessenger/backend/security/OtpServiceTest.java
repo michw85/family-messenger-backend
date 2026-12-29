@@ -27,7 +27,7 @@ class OtpServiceTest {
 
     @BeforeEach
     void setUp() {
-        otpService = new OtpService(redisTemplate);
+        otpService = new OtpService(redisTemplate, "googlereview", "");
     }
 
     @Test
@@ -83,6 +83,31 @@ class OtpServiceTest {
         when(valueOperations.get("login:otp:someuser")).thenReturn(null);
 
         assertFalse(otpService.verify("someuser", "123456"));
+    }
+
+    @Test
+    void theReviewAccountGetsTheFixedCodeAndOthersDoNot() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        otpService = new OtpService(redisTemplate, "googlereview", "135791");
+
+        assertEquals("135791", otpService.generateAndStore("googlereview"));
+        verify(valueOperations).set("login:otp:googlereview", "135791", Duration.ofMinutes(15));
+        assertFalse(otpService.usesFixedCode("alice"));
+        assertFalse(otpService.usesFixedCode("GoogleReview"));
+    }
+
+    @Test
+    void theFixedCodeIsRejectedUntilThePasswordStepStoredIt() {
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        otpService = new OtpService(redisTemplate, "googlereview", "135791");
+
+        assertFalse(otpService.verify("googlereview", "135791"));
+    }
+
+    @Test
+    void anEmptyOrMalformedFixedCodeIsIgnored() {
+        assertFalse(otpService.usesFixedCode("googlereview"));
+        assertFalse(new OtpService(redisTemplate, "googlereview", "12ab").usesFixedCode("googlereview"));
     }
 
     @Test
